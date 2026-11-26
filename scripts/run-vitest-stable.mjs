@@ -33,6 +33,7 @@ const nonServerProjects = [
   "@paperclipai/adapter-crush-local",
   "@paperclipai/adapter-cursor-cloud",
   "@paperclipai/adapter-cursor-local",
+  "@paperclipai/adapter-freebuff-local",
   "@paperclipai/adapter-gemini-local",
   "@paperclipai/adapter-grok-local",
   "@paperclipai/hermes-paperclip-adapter",
@@ -635,7 +636,6 @@ async function runSerializedSuites(routeTests, shardIndex, shardCount) {
     await runVitest(
       [
         "--project",
-        "@paperclipai/server",
         ...shardTests.map((test) => test.repoPath),
         "--pool=forks",
         "--isolate",
