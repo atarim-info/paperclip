@@ -23,7 +23,7 @@ import { getCachedIssueDetail } from "../lib/issueDetailCache";
 import { queryKeys } from "../lib/queryKeys";
 import { parseIssueReferenceFromHref, remarkLinkIssueReferences } from "../lib/issue-reference";
 import { parseApprovalReference, remarkLinkApprovalReferences } from "../lib/approval-reference";
-import { MarkdownApprovalLink } from "./MarkdownApprovalLink";
+import { MarkdownApprovalLink, MarkdownApprovalEmbed } from "./MarkdownApprovalLink";
 import { remarkLinkCaseReferences } from "../lib/case-reference";
 
 const CASE_HREF_RE = /^\/cases\/([A-Z][A-Z0-9]*-C\d+)$/i;
@@ -128,6 +128,8 @@ interface MarkdownBodyProps {
    * default; enabled on surfaces behind the experimental Cases flag (PAP-12969).
    */
   linkCaseReferences?: boolean;
+  /** Expand standalone approval links in task descriptions; payload Markdown stays inline. */
+  embedApprovals?: boolean;
   /** Opt into Obsidian-style [[target]] / [[target|label]] wikilinks. */
   enableWikiLinks?: boolean;
   /** Base href used for wikilinks when no resolver is supplied. */
@@ -771,6 +773,7 @@ function MarkdownBodyImpl({
   softBreaks = true,
   linkIssueReferences = true,
   linkCaseReferences = false,
+  embedApprovals = false,
   enableWikiLinks = false,
   wikiLinkRoot,
   resolveWikiLinkHref,
@@ -831,11 +834,19 @@ function MarkdownBodyImpl({
   }, [enableWikiLinks, wikiLinkRoot, resolveWikiLinkHref, resolveWorkspaceFileRef, linkIssueReferences, linkCaseReferences, knownPrefixes, softBreaks]);
   const components = useMemo<Components>(() => {
     const map: Components = {
-    p: ({ node: _node, style: paragraphStyle, children: paragraphChildren, ...paragraphProps }) => (
-      <p {...paragraphProps} style={mergeWrapStyle(paragraphStyle as React.CSSProperties | undefined)}>
-        {paragraphChildren}
-      </p>
-    ),
+    p: ({ node, style: paragraphStyle, children: paragraphChildren, ...paragraphProps }) => {
+      // Replace the paragraph itself so block cards never nest inside <p>.
+      const content = node?.children.filter((child) => child.type !== "text" || child.value.trim());
+      const only = content?.length === 1 ? content[0] : null;
+      const href = only?.type === "element" && only.tagName === "a" && typeof only.properties.href === "string"
+        ? only.properties.href : undefined;
+      const reference = embedApprovals && mediaMode === "render" && !resolveLinkHref ? parseApprovalReference(href) : null;
+      if (reference && only?.type === "element") {
+        const label = flattenText(paragraphChildren);
+        return <MarkdownApprovalEmbed {...reference}>{label || href}</MarkdownApprovalEmbed>;
+      }
+      return <p {...paragraphProps} style={mergeWrapStyle(paragraphStyle as React.CSSProperties | undefined)}>{paragraphChildren}</p>;
+    },
     li: ({ node: _node, style: listItemStyle, children: listItemChildren, ...listItemProps }) => (
       <li {...listItemProps} style={mergeWrapStyle(listItemStyle as React.CSSProperties | undefined)}>
         {listItemChildren}
@@ -1036,7 +1047,7 @@ function MarkdownBodyImpl({
       };
     }
     return map;
-  }, [theme, coordinator, linkIssueReferences, linkCaseReferences, externalReferenceLookup, resolveImageSrc, resolveLinkHref, onImageClick, mediaMode, knownPrefixes]);
+  }, [theme, coordinator, linkIssueReferences, linkCaseReferences, embedApprovals, externalReferenceLookup, resolveImageSrc, resolveLinkHref, onImageClick, mediaMode, knownPrefixes]);
 
   return (
     <div

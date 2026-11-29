@@ -1716,6 +1716,9 @@ function invalidateActivityQueries(
           queryClient.invalidateQueries({ queryKey: queryKeys.issues.attachments(ref) });
           queryClient.invalidateQueries({ queryKey: queryKeys.issues.workProducts(ref) });
         }
+        if (action === "issue.approval_linked" || action === "issue.approval_unlinked") {
+          queryClient.invalidateQueries({ queryKey: queryKeys.issues.approvals(ref) });
+        }
         if (action === "issue.conversation_session_started") {
           queryClient.invalidateQueries({ queryKey: ["issues", "tree-control-state", ref] });
           queryClient.invalidateQueries({ queryKey: queryKeys.issues.interactions(ref) });
@@ -1843,6 +1846,10 @@ function invalidateActivityQueries(
     queryClient.invalidateQueries({
       queryKey: queryKeys.approvals.list(companyId),
     });
+    if (entityId) queryClient.invalidateQueries({ queryKey: queryKeys.approvals.detail(entityId) });
+    // The decision event has no complete issue membership list. Refresh active
+    // task-approval projections, including an empty list receiving its first link.
+    queryClient.invalidateQueries({ queryKey: ["issues", "approvals"] });
     return;
   }
 

@@ -1,3 +1,4 @@
+import { IssueApprovalsProperty } from "./IssueApprovalsProperty";
 import { isLockedIssueStub } from "@/components/LockedIssueChip";
 import { IssuePullRequestLinks } from "../IssuePullRequestLinks";
 import { useIssueWorkProducts } from "../../hooks/useIssueWorkProducts";
@@ -2562,6 +2563,8 @@ export function IssueProperties({
           </PropertyRow>
         )}
 
+        <IssueApprovalsProperty issueId={issue.id} companyId={companyId} companyPrefix={issue.identifier?.split("-")[0]} />
+
         <PropertyRow label="Blocking" wrap>
           {blockingIssues.length > 0 ? (
             <div className="flex flex-col items-start gap-1.5">
@@ -2656,7 +2659,7 @@ export function IssueProperties({
       <PropertySection title="Execution" streamlined={streamlinedPropertiesEnabled}>
         {/* Read-only: agents set the policy, the board does not. */}
         {reviewPolicyBadge ? (
-          <PropertyRow label="Approvals">
+          <PropertyRow label="Approval policy">
             <PropertyChip title={reviewPolicyBadge.description}>
               <reviewPolicyBadge.Icon className="shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 truncate">{reviewPolicyBadge.label}</span>

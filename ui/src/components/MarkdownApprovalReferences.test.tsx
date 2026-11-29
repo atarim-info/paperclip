@@ -20,10 +20,10 @@ const api = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn() }));
 vi.mock("../api/approvals", () => ({ approvalsApi: api }));
 const id = "93dca2a1-21c7-4b7b-a813-b7bb3643a6a5";
 const title = "Approve merge of example PR";
-const approval = { id, companyId: company.id, type: "request_board_approval", payload: { title } };
+const approval = { id, companyId: company.id, type: "request_board_approval", status: "approved", createdAt: "2026-11-01T00:00:00Z", payload: { title, summary: "Review the rebased change before merge." } };
 const clients: QueryClient[] = [];
 afterEach(() => { clients.forEach((c) => c.clear()); clients.length = 0; vi.clearAllMocks(); });
-function tree(markdown: string, seeded = true, value = approval, listed = [value]) {
+function tree(markdown: string, seeded = true, value = approval, listed = [value], embedApprovals = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   if (seeded) {
@@ -31,7 +31,7 @@ function tree(markdown: string, seeded = true, value = approval, listed = [value
     client.setQueryData(queryKeys.approvals.list(company.id), listed);
   }
   return <QueryClientProvider client={client}><MemoryRouter initialEntries={["/ATA/issues/ATA-1"]}>
-    <ThemeProvider><MarkdownBody>{markdown}</MarkdownBody></ThemeProvider>
+    <ThemeProvider><MarkdownBody embedApprovals={embedApprovals}>{markdown}</MarkdownBody></ThemeProvider>
   </MemoryRouter></QueryClientProvider>;
 }
 function render(markdown: string) { return renderToStaticMarkup(tree(markdown)); }
@@ -44,6 +44,59 @@ describe("Markdown approval references", () => {
       expect(html).toContain(`>${title}</a>`);
       expect(html).not.toContain('target="_blank"');
     });
+  it.each([`approval ${id.slice(0, 8)}`, `Approval ${id}`, `Board approval ${id.slice(0, 8)}`])("shows the saved title for generic ID label %s", (label) => {
+    const html = render(`[${label}](/ATA/approvals/${id})`);
+    expect(html).toContain(`>${title}</a>`);
+    expect(html).not.toContain(`>${label}</a>`);
+  });
+  it("renders a standalone approval as an expanded card when descriptions opt in", () => {
+    const html = renderToStaticMarkup(tree(`[approval ${id.slice(0, 8)}](/ATA/approvals/${id})`, true, approval, [approval], true));
+    expect(html).toContain('data-approval-embed');
+    expect(html).toContain(title);
+    expect(html).toContain("Review the rebased change before merge.");
+    expect(html).toContain("approved");
+    expect(html).toContain("View details");
+    expect(html).not.toMatch(/<p[^>]*><div/);
+    expect(html).not.toMatch(/<button[^>]*>Approve</);
+  });
+  it("keeps approval references inline within sentences even when embeds are enabled", () => {
+    const html = renderToStaticMarkup(tree(`Waiting for [approval ${id.slice(0, 8)}](/approvals/${id}) before merge.`, true, approval, [approval], true));
+    expect(html).not.toContain('data-approval-embed');
+    expect(html).toContain(`>${title}</a>`);
+    expect(html).toContain("before merge.");
+  });
+  it("does not embed another company's approval or external approval URL", () => {
+    const other = { ...approval, companyId: "other-company" };
+    const html = renderToStaticMarkup(tree(`[Other](/OTHER/approvals/${id})`, true, other, [other], true));
+    expect(html).not.toContain('data-approval-embed');
+    expect(html).not.toContain(title);
+    const external = renderToStaticMarkup(tree(`[External](https://example.com/approvals/${id})`, true, approval, [approval], true));
+    expect(external).not.toContain('data-approval-embed');
+    expect(external).toContain('https://example.com');
+  });
+  it("does not recursively expand approval links inside an approval payload", () => {
+    const recursive = { ...approval, payload: { title, summary: `[approval ${id.slice(0, 8)}](/approvals/${id})` } };
+    const html = renderToStaticMarkup(tree(`[approval](/approvals/${id})`, true, recursive, [recursive], true));
+    expect(html.match(/data-approval-embed=/g)).toHaveLength(1);
+  });
+  it("shows a failed embedded lookup and lets the reader retry", async () => {
+    api.get.mockRejectedValue(new Error("temporarily unavailable"));
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(tree(`[Review decision](/approvals/${id})`, false, approval, [approval], true)));
+      await vi.waitFor(async () => {
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain("could not be loaded");
+      });
+      api.get.mockResolvedValue(approval);
+      await act(async () => host.querySelector("button")!.click());
+      await vi.waitFor(async () => {
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+        expect(host.querySelector('[data-approval-embed]')?.textContent).toContain(title);
+      });
+    } finally { await act(async () => root.unmount()); }
+  });
   it("links the approval UUID in the reported summary", () => {
     const html = render(`Requested board approval ${id}; waiting for that decision before merge.`);
     expect(html).toContain(`href="/ATA/approvals/${id}"`);
