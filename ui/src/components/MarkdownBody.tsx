@@ -842,7 +842,9 @@ function MarkdownBodyImpl({
         ? only.properties.href : undefined;
       const reference = embedApprovals && mediaMode === "render" && !resolveLinkHref ? parseApprovalReference(href) : null;
       if (reference && only?.type === "element") {
-        const label = flattenText(paragraphChildren);
+        const textContent = (child: NonNullable<typeof node>["children"][number]): string => child.type === "text" ? child.value
+          : "children" in child ? child.children.map((entry) => textContent(entry)).join("") : "";
+        const label = textContent(only);
         return <MarkdownApprovalEmbed {...reference}>{label || href}</MarkdownApprovalEmbed>;
       }
       return <p {...paragraphProps} style={mergeWrapStyle(paragraphStyle as React.CSSProperties | undefined)}>{paragraphChildren}</p>;

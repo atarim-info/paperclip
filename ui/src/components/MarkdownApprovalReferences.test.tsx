@@ -97,6 +97,12 @@ describe("Markdown approval references", () => {
       });
     } finally { await act(async () => root.unmount()); }
   });
+  it.each([false, true])("keeps Markdown usable outside app/query providers (embeds %s)", (embedApprovals) => {
+    const html = renderToStaticMarkup(<ThemeProvider><MarkdownBody embedApprovals={embedApprovals}>{`[Review decision](/ATA/approvals/${id})`}</MarkdownBody></ThemeProvider>);
+    expect(html).toContain(`href="/ATA/approvals/${id}"`);
+    expect(html).toContain("Review decision");
+    expect(html).not.toContain('data-approval-embed');
+  });
   it("links the approval UUID in the reported summary", () => {
     const html = render(`Requested board approval ${id}; waiting for that decision before merge.`);
     expect(html).toContain(`href="/ATA/approvals/${id}"`);

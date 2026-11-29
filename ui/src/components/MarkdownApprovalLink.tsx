@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { type ReactNode } from "react";
+import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { useContext, type ReactNode } from "react";
 import { Link } from "@/lib/router";
 import { approvalsApi } from "../api/approvals";
 import { useOptionalCompany } from "../context/CompanyContext";
@@ -56,7 +56,7 @@ function useApprovalReference({ id, href, companyPrefix }: Omit<ApprovalReferenc
   };
 }
 
-export function MarkdownApprovalLink(props: ApprovalReferenceProps) {
+function ResolvedMarkdownApprovalLink(props: ApprovalReferenceProps) {
   const { id, href, children } = props;
   const { subject, destination, unresolvedShort } = useApprovalReference(props);
   const label = typeof children === "string" ? children.trim() : null;
@@ -73,7 +73,7 @@ export function MarkdownApprovalLink(props: ApprovalReferenceProps) {
 }
 
 /** Read-only projection. Decisions stay in the existing approval interface. */
-export function MarkdownApprovalEmbed(props: ApprovalReferenceProps) {
+function ResolvedMarkdownApprovalEmbed(props: ApprovalReferenceProps) {
   const { approval, destination, subject, loading, error, retry } = useApprovalReference(props);
   if (approval) {
     return (
@@ -92,4 +92,20 @@ export function MarkdownApprovalEmbed(props: ApprovalReferenceProps) {
       </div> : null}
     </div>
   );
+}
+
+// Markdown is also rendered outside the task app (for example, document
+// previews). Missing providers must not turn an ordinary link into a crash.
+export function MarkdownApprovalLink(props: ApprovalReferenceProps) {
+  const client = useContext(QueryClientContext);
+  const company = useOptionalCompany();
+  if (!client || !company?.selectedCompanyId) return <a href={props.href}>{props.children}</a>;
+  return <ResolvedMarkdownApprovalLink {...props} />;
+}
+
+export function MarkdownApprovalEmbed(props: ApprovalReferenceProps) {
+  const client = useContext(QueryClientContext);
+  const company = useOptionalCompany();
+  if (!client || !company?.selectedCompanyId) return <p><a href={props.href}>{props.children}</a></p>;
+  return <ResolvedMarkdownApprovalEmbed {...props} />;
 }
