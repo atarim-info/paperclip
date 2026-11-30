@@ -21,18 +21,25 @@ import { remarkLinkCaseReferences } from "../lib/case-reference";
 
 const CASE_HREF_RE = /^\/cases\/([A-Z][A-Z0-9]*-C\d+)$/i;
 
+// Server endpoints (attachments, downloads) are not router pages; keep them as plain anchors.
+const SERVER_PATH_RE = /^\/api(?:[/?#]|$)/i;
+
 function toAppRelativeHref(href: string | undefined): string | null {
   if (!href || href.startsWith("//")) return null;
-  if (href.startsWith("/")) return href;
-  if (typeof window === "undefined") return null;
-
-  try {
-    const url = new URL(href);
-    if (url.origin !== window.location.origin) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return null;
+  let relative: string;
+  if (href.startsWith("/")) {
+    relative = href;
+  } else {
+    if (typeof window === "undefined") return null;
+    try {
+      const url = new URL(href);
+      if (url.origin !== window.location.origin) return null;
+      relative = `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+      return null;
+    }
   }
+  return SERVER_PATH_RE.test(relative) ? null : relative;
 }
 
 /** Recover the case identifier from a `/cases/PAP-C7` href produced by the plugin. */

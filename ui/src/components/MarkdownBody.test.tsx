@@ -109,6 +109,17 @@ describe("MarkdownBody", () => {
     expect(html).toContain('href="/PAP/approvals/approval-1"');
     expect(html).toContain('data-company-link="true"');
   });
+  it.each([
+    ["root-relative", "/api/attachments/abc/content"],
+    ["same-origin absolute", "http://localhost:3100/api/attachments/abc/content"],
+  ])("keeps %s server download links as plain anchors", (_kind, href) => {
+    vi.stubGlobal("window", { location: { origin: "http://localhost:3100" } });
+    mockCompanyPrefix.value = "PAP";
+    const html = renderMarkdown(`[report](${href})`);
+    expect(html).toContain(`href="${href}"`);
+    expect(html).not.toContain("data-company-link");
+    expect(html).not.toContain("/PAP/api");
+  });
   it("preserves a saved document anchor in an explicit task link", () => {
     // Hover/focus can resolve the issue to its plain identifier. Both the old
     // fragment-bearing cache key and the corrected plain key model that load.
