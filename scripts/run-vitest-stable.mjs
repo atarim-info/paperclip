@@ -636,6 +636,7 @@ async function runSerializedSuites(routeTests, shardIndex, shardCount) {
     await runVitest(
       [
         "--project",
+        "@paperclipai/server",
         ...shardTests.map((test) => test.repoPath),
         "--pool=forks",
         "--isolate",
