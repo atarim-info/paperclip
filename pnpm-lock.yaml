@@ -254,7 +254,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -305,7 +305,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -391,7 +391,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -423,7 +423,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -1173,6 +1173,9 @@ importers:
       opencode-ai:
         specifier: 1.18.34
         version: 1.18.34
+      picocolors:
+        specifier: ^1.1.1
+        version: 1.1.1
       pino:
         specifier: ^10.0.0
         version: 10.3.1
