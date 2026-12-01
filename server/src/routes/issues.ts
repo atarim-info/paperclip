@@ -10462,6 +10462,8 @@ export function issueRoutes(
               activeRecoveryAction.evidence.runId ??
               activeRecoveryAction.evidence.sourceRunId,
             decision: executionReconciliation,
+            actorId: actor.actorId,
+            postCommitActivityPublications,
           });
         } else if (executionReconciliation) {
           throw conflict(

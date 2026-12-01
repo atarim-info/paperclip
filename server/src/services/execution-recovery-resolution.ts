@@ -9,7 +9,9 @@ import { randomUUID } from "node:crypto";
 import { canonicalExecutionUuid } from "./execution-identity.js";
 import { conversationRecoveryActionPredicate, getConversationOwnershipBlocker } from "./conversation-continuation.js";
 import { isInterruptedNativePreparationCandidate } from "./cancelled-native-startup.js";
-import { persistActivity } from "./activity-log.js";
+import { persistActivity, type ActivityPublication } from "./activity-log.js";
+import { environmentService } from "./environments.js";
+import { proveRunProcessGone } from "./run-process-owner.js";
 import { appendHeartbeatRunEvent } from "./heartbeat-run-events.js";
 import { logger } from "../middleware/logger.js";
 import { and, eq, exists, inArray, isNull, not, or, sql } from "drizzle-orm";
@@ -34,6 +36,9 @@ import { hasRequiredWorkspaceRecovery } from "./workspace-restore-recovery-state
 import { hasRemoteTerminationReceipt } from "./remote-execution-termination.js";
 import { readSystemRecovery } from "./system-recovery-state.js";
 import { alias } from "drizzle-orm/pg-core";
+
+/** Proof reasons where the recorded PID cannot be interpreted on this host. */
+const PID_SPACE_NOT_PROBEABLE = new Set<string>(["different_process_space", "different_host", "unknown_process_space", "process_space_unrecorded"]);
 
 /** An operator records observed outcomes; this is not permission to blindly retry. */
 /**
@@ -62,6 +67,10 @@ export async function validateExecutionReconciliation(input: {
   decision: ExecutionReconciliation | undefined;
   /** Board-only source repair: never authorize a continuation of this run. */
   workspaceRepairOnly?: boolean;
+  /** The board user attesting the stop; required to release unprovable local leases. */
+  actorId?: string;
+  /** Collects the lease-release activity so the caller publishes it after the transaction commits. */
+  postCommitActivityPublications?: ActivityPublication[];
 }) {
   const { db, companyId, issueId, agentId, decision } = input;
   if (!decision || decision.runId !== input.sourceRunId || (!agentId && !input.workspaceRepairOnly)) {
@@ -132,22 +141,32 @@ export async function validateExecutionReconciliation(input: {
   }
   // A retained remote source's PIDs belong to its sandbox, not this server.
   // Its exact lease receipts above replace host-local process probes.
-  for (const pid of checkLocalProcesses ? [
-    run.processPid,
-    run.processGroupId ? -run.processGroupId : null,
-  ] : []) {
-    if (!pid) continue;
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ESRCH") continue;
-      throw conflict(
-        "The previous provider's process ownership cannot be verified.",
-      );
+  if (checkLocalProcesses) {
+    // The shared owner proof compares the recorded start time, so a reused PID
+    // is not mistaken for the old child. When the recorded PID belongs to a
+    // different PID space (host or WSL restart) it cannot be probed here, and
+    // the board's providerStopped attestation is the proof.
+    const proof = await proveRunProcessGone(run, "legacy_run_process");
+    if (proof?.verdict === "alive") {
+      throw conflict("The previous provider is still running. Stop it before continuing.");
     }
-    throw conflict(
-      "The previous provider is still running. Stop it before continuing.",
-    );
+    if (proof?.verdict === "unprovable") {
+      // Without a provable identity, a recorded PID that still answers a
+      // signal-0 probe is conservatively treated as the live provider.
+      const recorded = [run.processPid, run.processGroupId].filter((p): p is number => typeof p === "number");
+      for (const pid of recorded) {
+        let answers = true;
+        try {
+          process.kill(pid, 0);
+        } catch (err) {
+          answers = (err as NodeJS.ErrnoException)?.code !== "ESRCH";
+        }
+        if (answers) throw conflict("The previous provider is still running. Stop it before continuing.");
+      }
+      if (!PID_SPACE_NOT_PROBEABLE.has(proof.reason)) {
+        throw conflict("The previous provider's process ownership cannot be verified.");
+      }
+    }
   }
   const [coordinator] = await db
     .select()
@@ -162,8 +181,8 @@ export async function validateExecutionReconciliation(input: {
     throw conflict(
       "This execution still has a coordinator or a linked continuation. Inspect that run first.",
     );
-  const leases = await db
-    .select({ id: environmentLeases.id })
+  const openLeases = await db
+    .select({ id: environmentLeases.id, provider: environmentLeases.provider, providerLeaseId: environmentLeases.providerLeaseId })
     .from(environmentLeases)
     .where(
       and(
@@ -171,12 +190,34 @@ export async function validateExecutionReconciliation(input: {
         eq(environmentLeases.heartbeatRunId, run.id),
         isNull(environmentLeases.releasedAt),
       ),
-    )
-    .limit(1);
-  if (leases.length)
-    throw conflict(
-      "The previous execution environment has not finished releasing its authority.",
     );
+  if (openLeases.length) {
+    // A run whose owner stamp can no longer be proven (for example a changed
+    // PID space after a host or WSL restart, `different_process_space`) never
+    // settles its local lease, and no other route can release it. The board
+    // attestation (`providerStopped: true`) plus the PID/process-group probes
+    // above are the proof, exactly as for an operator-attested native
+    // controller. Remote leases still need their own termination receipt.
+    if (!input.actorId || !checkLocalProcesses || openLeases.some(lease => lease.provider !== "local" || lease.providerLeaseId)) {
+      throw conflict(
+        "The previous execution environment has not finished releasing its authority.",
+      );
+    }
+    // Use the lease service so cleanup state, deferred work and chat notices
+    // settle exactly as for a normal release.
+    const environments = environmentService(db);
+    const releasedIds: string[] = [];
+    for (const lease of openLeases) {
+      const released = await environments.releaseLease(lease.id, "released", { cleanupStatus: "success" });
+      if (released) releasedIds.push(released.id);
+    }
+    const activity = await persistActivity(db, {
+      companyId, actorType: "user", actorId: input.actorId,
+      action: "issue.environment_lease_operator_released", entityType: "issue", entityId: issueId, runId: run.id,
+      details: { runId: run.id, leaseIds: releasedIds, reason: "operator_attested_provider_stopped" },
+    });
+    input.postCommitActivityPublications?.push(activity.publication);
+  }
   if (!repairOnly) await buildExecutionContinuation({
     db,
     companyId,
