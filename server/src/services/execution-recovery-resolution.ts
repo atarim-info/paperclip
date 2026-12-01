@@ -150,8 +150,22 @@ export async function validateExecutionReconciliation(input: {
     if (proof?.verdict === "alive") {
       throw conflict("The previous provider is still running. Stop it before continuing.");
     }
-    if (proof?.verdict === "unprovable" && !PID_SPACE_NOT_PROBEABLE.has(proof.reason)) {
-      throw conflict("The previous provider's process ownership cannot be verified.");
+    if (proof?.verdict === "unprovable") {
+      // Without a provable identity, a recorded PID that still answers a
+      // signal-0 probe is conservatively treated as the live provider.
+      const recorded = [run.processPid, run.processGroupId].filter((p): p is number => typeof p === "number");
+      for (const pid of recorded) {
+        let answers = true;
+        try {
+          process.kill(pid, 0);
+        } catch (err) {
+          answers = (err as NodeJS.ErrnoException)?.code !== "ESRCH";
+        }
+        if (answers) throw conflict("The previous provider is still running. Stop it before continuing.");
+      }
+      if (!PID_SPACE_NOT_PROBEABLE.has(proof.reason)) {
+        throw conflict("The previous provider's process ownership cannot be verified.");
+      }
     }
   }
   const [coordinator] = await db
