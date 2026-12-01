@@ -62,6 +62,8 @@ export async function validateExecutionReconciliation(input: {
   decision: ExecutionReconciliation | undefined;
   /** Board-only source repair: never authorize a continuation of this run. */
   workspaceRepairOnly?: boolean;
+  /** The board user attesting the stop; required to release unprovable local leases. */
+  actorId?: string;
 }) {
   const { db, companyId, issueId, agentId, decision } = input;
   if (!decision || decision.runId !== input.sourceRunId || (!agentId && !input.workspaceRepairOnly)) {
@@ -162,8 +164,8 @@ export async function validateExecutionReconciliation(input: {
     throw conflict(
       "This execution still has a coordinator or a linked continuation. Inspect that run first.",
     );
-  const leases = await db
-    .select({ id: environmentLeases.id })
+  const openLeases = await db
+    .select({ id: environmentLeases.id, provider: environmentLeases.provider })
     .from(environmentLeases)
     .where(
       and(
@@ -171,12 +173,35 @@ export async function validateExecutionReconciliation(input: {
         eq(environmentLeases.heartbeatRunId, run.id),
         isNull(environmentLeases.releasedAt),
       ),
-    )
-    .limit(1);
-  if (leases.length)
-    throw conflict(
-      "The previous execution environment has not finished releasing its authority.",
     );
+  if (openLeases.length) {
+    // A run whose owner stamp can no longer be proven (for example a changed
+    // PID space after a host or WSL restart, `different_process_space`) never
+    // settles its local lease, and no other route can release it. The board
+    // attestation (`providerStopped: true`) plus the PID/process-group probes
+    // above are the proof, exactly as for an operator-attested native
+    // controller. Remote leases still need their own termination receipt.
+    if (!input.actorId || !checkLocalProcesses || openLeases.some(lease => lease.provider !== "local")) {
+      throw conflict(
+        "The previous execution environment has not finished releasing its authority.",
+      );
+    }
+    const now = new Date();
+    const released = await db.update(environmentLeases)
+      .set({ status: "released", releasedAt: now, lastUsedAt: now, updatedAt: now })
+      .where(and(
+        eq(environmentLeases.companyId, companyId),
+        eq(environmentLeases.heartbeatRunId, run.id),
+        inArray(environmentLeases.id, openLeases.map(lease => lease.id)),
+        isNull(environmentLeases.releasedAt),
+      ))
+      .returning({ id: environmentLeases.id });
+    await persistActivity(db, {
+      companyId, actorType: "user", actorId: input.actorId,
+      action: "issue.environment_lease_operator_released", entityType: "issue", entityId: issueId, runId: run.id,
+      details: { runId: run.id, leaseIds: released.map(lease => lease.id), reason: "operator_attested_provider_stopped" },
+    });
+  }
   if (!repairOnly) await buildExecutionContinuation({
     db,
     companyId,
