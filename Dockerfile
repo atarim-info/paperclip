@@ -52,7 +52,6 @@ COPY packages/adapters/claude-local/package.json packages/adapters/claude-local/
 COPY packages/adapters/codex-local/package.json packages/adapters/codex-local/
 COPY packages/adapters/crush-local/package.json packages/adapters/crush-local/
 COPY packages/adapters/cursor-cloud/package.json packages/adapters/cursor-cloud/
-COPY packages/adapters/crush-local/package.json packages/adapters/crush-local/
 COPY packages/adapters/cursor-local/package.json packages/adapters/cursor-local/
 COPY packages/adapters/freebuff-local/package.json packages/adapters/freebuff-local/
 COPY packages/adapters/gemini-local/package.json packages/adapters/gemini-local/
@@ -63,7 +62,6 @@ COPY packages/adapters/mimo-local/package.json packages/adapters/mimo-local/
 COPY packages/adapters/hermes/package.json packages/adapters/hermes/
 COPY packages/adapters/hermes-gateway/package.json packages/adapters/hermes-gateway/
 COPY packages/adapters/openclaw-gateway/package.json packages/adapters/openclaw-gateway/
-COPY packages/adapters/mimo-local/package.json packages/adapters/mimo-local/
 COPY packages/adapters/opencode-local/package.json packages/adapters/opencode-local/
 COPY packages/adapters/pi-local/package.json packages/adapters/pi-local/
 COPY packages/plugins/sdk/package.json packages/plugins/sdk/
