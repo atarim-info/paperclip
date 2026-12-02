@@ -1,61 +1,111 @@
-import { useQuery } from "@tanstack/react-query";
-import { type ReactNode } from "react";
+import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { useContext, type ReactNode } from "react";
 import { Link } from "@/lib/router";
 import { approvalsApi } from "../api/approvals";
 import { useOptionalCompany } from "../context/CompanyContext";
 import { queryKeys } from "../lib/queryKeys";
 import { approvalSubject } from "./ApprovalPayload";
+import { ApprovalCard } from "./ApprovalCard";
+import { Button } from "./ui/button";
 
-export function MarkdownApprovalLink({
-  id, href, companyPrefix, children,
-}: {
+type ApprovalReferenceProps = {
   id: string;
   href: string;
   companyPrefix: string | null;
   children: ReactNode;
-}) {
+};
+
+function useApprovalReference({ id, href, companyPrefix }: Omit<ApprovalReferenceProps, "children">) {
   const company = useOptionalCompany();
   const selectedId = company?.selectedCompanyId;
   const activePrefix = company?.companies.find((c) => c.id === selectedId)?.issuePrefix;
   const belongsToActiveRoute = !companyPrefix || companyPrefix.toUpperCase() === activePrefix?.toUpperCase();
   const short = /^[a-f0-9]{8}$/i.test(id);
-  const { data: candidates } = useQuery({
+  const list = useQuery({
     queryKey: queryKeys.approvals.list(selectedId ?? "__none__"),
     queryFn: () => approvalsApi.list(selectedId!),
     enabled: Boolean(short && selectedId && belongsToActiveRoute),
     staleTime: 60_000,
     retry: false,
   });
-  const matches = short ? candidates?.filter((approval) =>
+  const matches = short ? list.data?.filter((approval) =>
     approval.companyId === selectedId && approval.id.toLowerCase().startsWith(id.toLowerCase())) : undefined;
   const resolved = belongsToActiveRoute && matches?.length === 1 ? matches[0] : undefined;
-  const { data: detail } = useQuery({
+  const detail = useQuery({
     queryKey: queryKeys.approvals.detail(id),
     queryFn: () => approvalsApi.get(id),
-    // A copied example prefix must not suppress the authenticated ownership
-    // lookup. Only the returned company ID can justify correcting a full UUID.
+    // The authenticated record can correct a copied company prefix.
     enabled: Boolean(!short && selectedId),
     staleTime: 60_000,
     retry: false,
   });
-  const data = short ? resolved : detail;
-  // A cached approval from another company must never supply this label.
-  const ownsActiveApproval = Boolean(data && data.companyId === selectedId);
-  const subject = ownsActiveApproval && data
-    ? approvalSubject(data.payload)
-    : null;
-  const label = typeof children === "string" ? children.trim() : null;
-  const opaqueLabel = label?.toLowerCase() === id || label === href;
-  // A short ID is never a valid destination until a unique company-scoped
-  // match supplies the full UUID. Ambiguous and failed lookups stay readable.
-  if (short && !resolved) return <>{children}</>;
+  const data = short ? resolved : detail.data;
+  const approval = data && data.companyId === selectedId ? data : undefined;
+  const subject = approval ? approvalSubject(approval.payload) : null;
   let destination = short && resolved ? href.replace(/(\/approvals\/)[a-f0-9]{8}(?=[/?#]|$)/i, `$1${resolved.id}`) : href;
-  if (!short && ownsActiveApproval && activePrefix) {
+  if (!short && approval && activePrefix) {
     destination = destination.replace(/^\/(?:[^/]+\/)?approvals\//i, `/${activePrefix}/approvals/`);
   }
+  const query = short ? list : detail;
+  return {
+    approval, subject, destination,
+    unresolvedShort: short && !resolved,
+    loading: Boolean(selectedId && (!short || belongsToActiveRoute) && query.isPending),
+    error: query.error,
+    retry: () => { void query.refetch(); },
+  };
+}
+
+function ResolvedMarkdownApprovalLink(props: ApprovalReferenceProps) {
+  const { id, href, children } = props;
+  const { subject, destination, unresolvedShort } = useApprovalReference(props);
+  const label = typeof children === "string" ? children.trim() : null;
+  // Generic labels such as "approval 1234abcd" identify the same saved record;
+  // meaningful authored labels remain intact.
+  const identifierLabel = label?.replace(/^(?:board\s+)?approval(?:\s+request)?\s+/i, "").toLowerCase();
+  const opaqueLabel = identifierLabel === id || identifierLabel === id.slice(0, 8) || label === href;
+  if (unresolvedShort) return <>{children}</>;
   return (
     <Link to={destination} title={subject ?? undefined} data-mention-kind="approval">
       {opaqueLabel && subject ? subject : children}
     </Link>
   );
+}
+
+/** Read-only projection. Decisions stay in the existing approval interface. */
+function ResolvedMarkdownApprovalEmbed(props: ApprovalReferenceProps) {
+  const { approval, destination, subject, loading, error, retry } = useApprovalReference(props);
+  if (approval) {
+    return (
+      <div className="not-prose my-3 text-foreground" data-approval-embed={approval.id} role="region" aria-label={`Approval: ${subject ?? "Board decision"}`}>
+        <ApprovalCard approval={approval} requesterAgent={null} detailLink={destination} />
+      </div>
+    );
+  }
+  return (
+    <div className="my-2 space-y-1">
+      <p><MarkdownApprovalLink {...props} /></p>
+      {loading ? <span role="status" className="text-xs text-muted-foreground">Loading approval...</span> : null}
+      {error ? <div role="alert" className="flex items-center gap-2 text-xs text-muted-foreground">
+        Approval could not be loaded.
+        <Button variant="ghost" size="sm" onClick={retry}>Retry approval</Button>
+      </div> : null}
+    </div>
+  );
+}
+
+// Markdown is also rendered outside the task app (for example, document
+// previews). Missing providers must not turn an ordinary link into a crash.
+export function MarkdownApprovalLink(props: ApprovalReferenceProps) {
+  const client = useContext(QueryClientContext);
+  const company = useOptionalCompany();
+  if (!client || !company?.selectedCompanyId) return <a href={props.href}>{props.children}</a>;
+  return <ResolvedMarkdownApprovalLink {...props} />;
+}
+
+export function MarkdownApprovalEmbed(props: ApprovalReferenceProps) {
+  const client = useContext(QueryClientContext);
+  const company = useOptionalCompany();
+  if (!client || !company?.selectedCompanyId) return <p><a href={props.href}>{props.children}</a></p>;
+  return <ResolvedMarkdownApprovalEmbed {...props} />;
 }
