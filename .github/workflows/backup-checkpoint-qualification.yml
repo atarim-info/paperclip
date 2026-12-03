@@ -46,12 +46,14 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24'
-          package-manager-cache: false
-      # Installs dependencies and builds the shared and plugin SDK packages.
-      - name: Restore materialized dependencies and shared builds
-        uses: ./.github/actions/setup-ci-dependencies
-      - name: Build the database package
-        run: pnpm --filter @paperclipai/db build
+          cache: pnpm
+      - name: Install dependencies for backup qualification
+        run: bash scripts/install-backup-qualification-deps.sh
+      - name: Build workspace import prerequisites
+        run: |
+          pnpm --filter @paperclipai/shared build
+          pnpm --filter @paperclipai/db build
+          pnpm --filter @paperclipai/plugin-sdk ensure-build-deps
       - name: Use the service image's matching real PostgreSQL clients
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}

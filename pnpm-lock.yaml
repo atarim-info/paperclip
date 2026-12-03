@@ -251,7 +251,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -302,7 +302,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -388,7 +388,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -420,7 +420,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@types/node':
-        specifier: ^24.6.0
+        specifier: ^24.0.0
         version: 24.13.3
       typescript:
         specifier: ^5.7.3
@@ -1182,6 +1182,9 @@ importers:
       opencode-ai:
         specifier: 1.18.34
         version: 1.18.34
+      picocolors:
+        specifier: ^1.1.1
+        version: 1.1.1
       pino:
         specifier: ^10.0.0
         version: 10.3.1
@@ -5245,6 +5248,7 @@ packages:
   '@sapphire/shapeshift@4.0.0':
     resolution: {integrity: sha512-d9dUmWVA7MMiKobL3VpLF8P2aeanRTu6ypG2OIaEv/ZHH/SUQ2iHOVyi5wAPjQ+HmnMuL0whK9ez8I/raWbtIg==}
     engines: {node: '>=v16'}
+    deprecated: Shapeshift was created when other validation libraries had significant limitations in performance and error reporting. Those advantages have diminished as libraries such as Zod have become faster and improved their error messages, while also gaining broader environment support, a larger community, and custom error printers.
 
   '@sapphire/snowflake@3.5.5':
     resolution: {integrity: sha512-xzvBr1Q1c4lCe7i6sRnrofxeO1QTP/LKQ6A6qy0iB4x5yfiSfARMEQEghojzTNALDTcv8En04qYNIco9/K9eZQ==}

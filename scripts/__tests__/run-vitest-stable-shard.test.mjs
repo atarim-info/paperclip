@@ -99,6 +99,14 @@ for (const group of ["general-workspaces-b", "general-workspaces-c"]) {
   });
 }
 
+test("unsharded workspace lanes accept the hosted workflow's 0/1 selection", () => {
+  for (const group of ["general-workspaces-b", "general-workspaces-c"]) {
+    const plan = dryRunJson(["--mode", "general", "--group", group, "--shard-index", "0", "--shard-count", "1"]);
+    assert.ok(plan.workspaceProjects.length > 0);
+    assert.equal(plan.workspacesVitestShard, null);
+  }
+});
+
 test("workspace lanes cover every non-server project in the root Vitest configuration", () => {
   const config = readFileSync(path.join(repoRoot, "vitest.config.ts"), "utf8");
   const roots = [...config.matchAll(/^\s+"([^"]+)",?\s*$/gm)].map(match => match[1]);
@@ -536,6 +544,11 @@ const prepCommands = [
   { command: "pnpm", args: ["run", "ensure:eval-build-deps"], cwd: runnerRoot },
   { command: "pnpm", args: ["run", "build:rust"], cwd: runnerRoot },
 ];
+const releaseDaemonCommand = {
+  command: "cargo",
+  args: ["build", "--release", "--locked", "--manifest-path", "runner/Cargo.toml", "-p", "paperclip-runner-core", "--bin", "paperclip-runnerd"],
+  cwd: runnerRoot,
+};
 const nativeCommand = {
   command: "pnpm",
   args: ["test:run:general", "--", "--group", "general-server-native-runner"],
@@ -543,13 +556,13 @@ const nativeCommand = {
 };
 
 // Master's trusted workflow keeps sending the --shard commands until the
-// package-lane matrix merges, so their exact plans must not move.
+// package-lane matrix merges; both still run their full original workload.
 test("the master-pinned --shard lane commands plan exactly what they did before package lanes", () => {
   assert.deepEqual(wrapperPlan(["--shard=1/2"], { GITHUB_WORKFLOW: "PR" }).plannedCommands, [
     ...prepCommands,
     { command: "pnpm", args: ["exec", "vitest", "run"], cwd: runnerRoot },
   ]);
-  assert.deepEqual(wrapperPlan(["--shard=2/2"], { GITHUB_WORKFLOW: "PR" }).plannedCommands, [...prepCommands, nativeCommand]);
+  assert.deepEqual(wrapperPlan(["--shard=2/2"], { GITHUB_WORKFLOW: "PR" }).plannedCommands, [...prepCommands, releaseDaemonCommand, nativeCommand]);
   for (const plan of [wrapperPlan(["--shard=1/2"], { GITHUB_WORKFLOW: "PR" }), wrapperPlan(["--shard=2/2"], { GITHUB_WORKFLOW: "PR" })]) {
     assert.equal(plan.packageLane, undefined);
   }
@@ -558,7 +571,7 @@ test("the master-pinned --shard lane commands plan exactly what they did before 
 test("--native-server runs only the native group under any workflow", () => {
   for (const envOverrides of [{ GITHUB_WORKFLOW: "PR" }, {}]) {
     const plan = wrapperPlan(["--native-server"], envOverrides);
-    assert.deepEqual(plan.plannedCommands, [...prepCommands, nativeCommand]);
+    assert.deepEqual(plan.plannedCommands, [...prepCommands, releaseDaemonCommand, nativeCommand]);
     assert.equal(plan.runPackageTests, false);
     assert.equal(plan.runNativeRunnerGroup, true);
   }
