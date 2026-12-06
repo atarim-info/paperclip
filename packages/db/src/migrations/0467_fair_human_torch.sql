@@ -1,3 +1,2 @@
--- paperclip:migration-compat online_compatible: adds a nullable column and a foreign key whose column is all NULL, so validation is a quick scan of projects and the previous release ignores the column.
 ALTER TABLE "projects" ADD COLUMN "environment_id" uuid;--> statement-breakpoint
 ALTER TABLE "projects" ADD CONSTRAINT "projects_environment_id_environments_id_fk" FOREIGN KEY ("environment_id") REFERENCES "public"."environments"("id") ON DELETE set null ON UPDATE no action;
