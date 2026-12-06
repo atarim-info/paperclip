@@ -28,6 +28,8 @@ export function comparisonPaths(comparison) {
   });
 }
 
+export const MAX_FORCED_PLAN_FILES = 200;
+
 export function planTasks({ config, lanes, paths, mode = "enabled", forceReason = null }) {
   if (!["enabled", "shadow", "full"].includes(mode)) throw new Error("Invalid CI mode");
   validateGlobs(config.globalDependencies);
@@ -72,7 +74,20 @@ export function planTasks({ config, lanes, paths, mode = "enabled", forceReason 
     return [job, { run: selected.length > 0, matrix: { include: selected.length ? selected : entries },
       selected: selected.length, proposed: affected.length, total: entries.length }];
   }));
-  return { version: 1, mode, forceReason, changed, documentation: changed.filter(documentationInput), reasons, jobs };
+  const documentation = changed.filter(documentationInput);
+  // A forced plan runs every task and never reads the file lists, but each job
+  // receives the plan as one environment variable. A very large diff (an
+  // upstream sync) would exceed the 128 KiB limit on a single string and stop
+  // every job at checkout, so keep a sample and the totals instead.
+  if (forceReason && changed.length > MAX_FORCED_PLAN_FILES) {
+    return {
+      version: 1, mode, forceReason,
+      changed: changed.slice(0, MAX_FORCED_PLAN_FILES), changedTotal: changed.length,
+      documentation: documentation.slice(0, MAX_FORCED_PLAN_FILES), documentationTotal: documentation.length,
+      listsTruncated: true, reasons, jobs,
+    };
+  }
+  return { version: 1, mode, forceReason, changed, documentation, reasons, jobs };
 }
 
 export function planSummary(plan) {

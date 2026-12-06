@@ -374,3 +374,18 @@ test('the policy step fails when the loaded policy exits without reporting a wri
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('lets the repository owner change locks on an upstream sync branch only', () => {
+  const sync = { ...base, author: 'octo', baseRepo: 'octo/repo', headRepo: 'octo/repo', headRef: 'codex/prepare-upstream-v2026.1202.0' };
+  const paths = ['pnpm-lock.yaml', 'tests/runner-e2e/report-lock.json'];
+  assert.equal(classifyPullRequest({ ...sync, changedPaths: paths }).writer, 'upstream-sync');
+  assert.equal(classifyPullRequest({ ...sync, changedPaths: paths }).allowed, true);
+  for (const override of [
+    { headRef: 'codex/prepare-upstream-v2026.1202' },
+    { headRef: 'feature/prepare-upstream-v2026.1202.0' },
+    { author: 'someone-else' },
+    { headRepo: 'fork/repo' },
+  ]) {
+    assert.equal(classifyPullRequest({ ...sync, ...override, changedPaths: paths }).allowed, false, JSON.stringify(override));
+  }
+});

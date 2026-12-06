@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { comparisonPaths, planTasks } from "../ci-plan.mjs";
+import { MAX_FORCED_PLAN_FILES, comparisonPaths, planTasks } from "../ci-plan.mjs";
 import { mergeDiff } from "../ci-diff.mjs";
 import { planLane } from "../../../scripts/ci-typecheck-lane.mjs";
 
@@ -349,4 +349,21 @@ test("complete merge trees handle more than 300 files, base advancement, renames
   assert.throws(() => mergeDiff(head, base, directory), /expected PR head/);
   assert.throws(() => mergeDiff(prHead, prHead, directory), /merge commit/);
   assert.throws(() => mergeDiff("f".repeat(40), prHead, directory));
+});
+
+test("a forced plan for a very large diff keeps a bounded sample so the plan fits one environment variable", () => {
+  const paths = Array.from({ length: 6000 }, (_, index) => `docs/generated/page-${index}.md`);
+  const result = plan(["package.json", ...paths]);
+  assert.ok(result.forceReason);
+  assert.equal(result.listsTruncated, true);
+  assert.equal(result.changedTotal, 6001);
+  assert.equal(result.changed.length, MAX_FORCED_PLAN_FILES);
+  assert.ok(JSON.stringify(result).length < 100_000);
+  for (const job of Object.values(result.jobs)) assert.equal(job.run, true);
+});
+
+test("a small or unforced plan keeps its full file lists", () => {
+  const result = plan(["docs/readme.md"]);
+  assert.equal(result.listsTruncated, undefined);
+  assert.deepEqual(result.changed, ["docs/readme.md"]);
 });

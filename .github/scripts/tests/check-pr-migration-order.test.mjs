@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMigrationCompatibility, checkMigrationOrder } from '../check-pr-migration-order.mjs';
+import { readFileSync } from 'node:fs';
+import {
+  UPSTREAM_RELEASED_MIGRATIONS,
+  checkMigrationCompatibility,
+  checkMigrationOrder,
+  isUpstreamReleasedMigration,
+} from '../check-pr-migration-order.mjs';
 
 const migration = (name) => `packages/db/src/migrations/${name}.sql`;
 
@@ -121,4 +127,13 @@ test('treats CREATE TABLE IF NOT EXISTS as new only when the target branch never
 
   assert.deepEqual(fresh.notices, []);
   assert.match(existing.notices[0], /0231_widgets\.sql: requires_staging/);
+});
+
+test('exempts an upstream-released migration only while its bytes match the pinned hash', () => {
+  for (const fileName of UPSTREAM_RELEASED_MIGRATIONS.keys()) {
+    const sql = readFileSync(fileName, 'utf8');
+    assert.equal(isUpstreamReleasedMigration({ fileName, sql }), true, fileName);
+    assert.equal(isUpstreamReleasedMigration({ fileName, sql: `-- edited\n${sql}` }), false, `${fileName} edited`);
+  }
+  assert.equal(isUpstreamReleasedMigration({ fileName: migration('0999_new'), sql: 'SELECT 1;' }), false);
 });
