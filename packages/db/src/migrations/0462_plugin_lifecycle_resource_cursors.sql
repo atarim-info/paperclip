@@ -1,3 +1,4 @@
+-- paperclip:migration-compat online_compatible: the table is new and unused by the previous release; the backfill only reads existing lifecycle tables. Deployed as a single-instance restart, so no acknowledgments are written between migration and start.
 CREATE TABLE "plugin_lifecycle_resource_cursors" (
 	"plugin_id" uuid NOT NULL,
 	"company_id" uuid NOT NULL,
