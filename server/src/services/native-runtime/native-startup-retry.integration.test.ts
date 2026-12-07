@@ -919,6 +919,29 @@ describe("native provider startup retry", () => {
     expect(state.issue.status).toBe("in_progress");
   });
 
+  it("does not apply a Claude quota wait after switching the agent to OpenCode", async () => {
+    const agentId = await createAgent();
+    await db.update(agents).set({ adapterType: "opencode_local" }).where(eq(agents.id, agentId));
+    await recordPriorRun(agentId, {
+      status: "failed", startedAt: new Date(Date.now() - 60_000), finishedAt: new Date(),
+      errorCode: "provider_quota", resultJson: { retryNotBefore: new Date(Date.now() + 3_600_000).toISOString() },
+      runnerProfileJson: { adapterDispatch: { adapterType: "claude_local" } },
+    });
+    expect(await agentProviderLimitCooldown(db, { companyId, agentId, now: new Date() })).toBeNull();
+  });
+
+  it("keeps same-harness quota evidence despite a newer success on another harness", async () => {
+    const agentId = await createAgent();
+    await db.update(agents).set({ adapterType: "claude_local" }).where(eq(agents.id, agentId));
+    const resetAt = new Date(Date.now() + 3_600_000);
+    await recordPriorRun(agentId, { status: "failed", startedAt: new Date(Date.now() - 120_000),
+      finishedAt: new Date(Date.now() - 60_000), errorCode: "provider_quota",
+      resultJson: { retryNotBefore: resetAt.toISOString() }, runnerProfileJson: { adapterDispatch: { adapterType: "claude_local" } } });
+    await recordPriorRun(agentId, { status: "succeeded", startedAt: new Date(Date.now() - 30_000),
+      finishedAt: new Date(), runnerProfileJson: { adapterDispatch: { adapterType: "opencode_local" } } });
+    expect(await agentProviderLimitCooldown(db, { companyId, agentId, now: new Date() })).toMatchObject({ resetAt });
+  });
+
   it("reads the reset clock from an ACP terminal limit failure's provider wording", async () => {
     const agentId = await createAgent();
     const limitedAt = new Date(Date.now() - 5 * 60_000);
