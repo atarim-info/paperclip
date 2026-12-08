@@ -407,4 +407,25 @@ jobs:
           export CI_TASK_CONFIG="$directory/turbo.json"
           export CI_TASK_MATRIX="$directory/ci-task-matrix.json"
           export CI_DIFF_REPOSITORY="$directory/repository.git"
-          node "$directory/ci-plan.mjs" || fallback
+          # The planner comes from upstream and every job receives its plan as one
+          # environment string (128 KiB limit). A forced plan never reads the file
+          # lists, so keep a sample and the totals when a sync diff makes them huge.
+          real_output="$GITHUB_OUTPUT"
+          GITHUB_OUTPUT="$directory/plan-output" node "$directory/ci-plan.mjs" || fallback
+          PLAN_OUTPUT="$directory/plan-output" REAL_OUTPUT="$real_output" node -e '
+            const fs = require("fs");
+            const line = fs.readFileSync(process.env.PLAN_OUTPUT, "utf8").split("\n").find((l) => l.startsWith("plan="));
+            let value = line ? line.slice(5) : "";
+            if (value.length > 100000) {
+              const plan = JSON.parse(value);
+              if (plan.forceReason) {
+                for (const key of ["changed", "documentation"]) {
+                  plan[key + "Total"] = plan[key].length;
+                  plan[key] = plan[key].slice(0, 200);
+                }
+                plan.listsTruncated = true;
+                value = JSON.stringify(plan);
+              }
+            }
+            fs.appendFileSync(process.env.REAL_OUTPUT, "plan=" + value + "\n");
+          ' || fallback
