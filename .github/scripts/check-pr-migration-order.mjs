@@ -8,23 +8,22 @@ const MIGRATIONS_DIRECTORY = 'packages/db/src/migrations/';
 const MIGRATION_FILE_PATTERN = /^packages\/db\/src\/migrations\/(\d{4})_[^/]+\.sql$/;
 
 /**
- * Migrations upstream released before its compatibility guard existed. A sync
- * from upstream brings them in as "new", and they cannot carry an in-file
- * override: the migrator pins their bytes (0467 by PROJECT_ENVIRONMENT_OVERLAP in
- * packages/db/src/client.ts, all of them by their journal hash). They are exempt
- * only while their content still matches the pinned SHA-256, so any edit is
- * classified again. Add an entry only for a migration published unmodified by
- * upstream; never for one this repository authored.
+ * Migrations upstream published unmodified, pinned by SHA-256 in
+ * packages/db/upstream-released-migrations.json. An upstream sync brings them in
+ * as "new", and they cannot carry an in-file override: the migrator pins their
+ * bytes (0467 by PROJECT_ENVIRONMENT_OVERLAP in packages/db/src/client.ts, all of
+ * them by their journal hash). A migration is exempt only while its content still
+ * matches the pinned hash, so any edit is classified again.
  */
-export const UPSTREAM_RELEASED_MIGRATIONS = new Map([
-  ['packages/db/src/migrations/0452_secret_proposal_secret_cascade.sql', '931c74bd4c507124375f31d6fdba9343f143506838804154be899096bb9ab209'],
-  ['packages/db/src/migrations/0462_plugin_lifecycle_resource_cursors.sql', '9f0e9e0cd7afe691282efb87b59685cb613f3c7233cbafccf694c16f90955cf8'],
-  ['packages/db/src/migrations/0464_project_environment.sql', 'f3473c856e291203a92bbf3032b427c8d9df5890ef2967a56e20d02fe5a5a1db'],
-  ['packages/db/src/migrations/0467_fair_human_torch.sql', '50ce0eb2567570b098bea1de92fe6a220d139e4ba83438195fbbad1be51e31a1'],
-]);
+export function loadUpstreamReleasedMigrations(root = fileURLToPath(new URL('../../', import.meta.url))) {
+  const manifestPath = `${root}packages/db/upstream-released-migrations.json`;
+  if (!existsSync(manifestPath)) return new Map();
+  const { migrations = {} } = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  return new Map(Object.entries(migrations));
+}
 
-export function isUpstreamReleasedMigration({ fileName, sql }) {
-  const pinned = UPSTREAM_RELEASED_MIGRATIONS.get(fileName);
+export function isUpstreamReleasedMigration({ fileName, sql }, released = loadUpstreamReleasedMigrations()) {
+  const pinned = released.get(fileName.split('/').pop());
   return pinned !== undefined && createHash('sha256').update(sql).digest('hex') === pinned;
 }
 
@@ -90,8 +89,8 @@ export function checkMigrationOrder(baseMigrationFiles, prMigrationFiles) {
 
 /**
  * Judges whether the migrations a PR adds can be applied while the previous
- * release is still running. `unknown` without an in-file override fails;
- * `requires_staging` only produces a notice.
+ * release is still running. `unknown` or `requires_staging` without an
+ * in-file override fails.
  */
 export async function checkMigrationCompatibility(migrations, { priorMigrationSql, executorSource } = {}) {
   // Type-stripped by Node: the policy job runs before dependencies are installed.

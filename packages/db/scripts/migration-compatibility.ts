@@ -7,8 +7,10 @@
 //   tsx scripts/migration-compatibility.ts <file.sql>...   classify the named files
 //   tsx scripts/migration-compatibility.ts --check [--base <ref>]
 //       fail when a migration added since the merge base with <ref>
-//       (default origin/master, then master) is `unknown` without an override
+//       (default origin/master, then master) is `unknown` or `requires_staging`
+//       without an override
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,8 +62,35 @@ function migrationsAddedSince(requestedBase: string | null): { base: string; pri
   return null;
 }
 
+/**
+ * Migrations upstream published unmodified, pinned by SHA-256. A sync from
+ * upstream adds them as "new" but they cannot take an in-file override, because
+ * the migrator pins their bytes. One is skipped only while its content matches.
+ */
+function upstreamReleasedMigrations(): Map<string, string> {
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(migrationsDir, "..", "..", "upstream-released-migrations.json"), "utf8")) as {
+      migrations?: Record<string, string>;
+    };
+    return new Map(Object.entries(manifest.migrations ?? {}));
+  } catch {
+    return new Map();
+  }
+}
+
 function check(requestedBase: string | null): number {
-  const added = migrationsAddedSince(requestedBase);
+  const found = migrationsAddedSince(requestedBase);
+  const released = upstreamReleasedMigrations();
+  const isReleased = (file: string) => {
+    const pinned = released.get(file);
+    return pinned !== undefined
+      && createHash("sha256").update(readFileSync(path.join(migrationsDir, file), "utf8")).digest("hex") === pinned;
+  };
+  const added = found && {
+    ...found,
+    prior: [...found.prior, ...found.files.filter(isReleased)],
+    files: found.files.filter((file) => !isReleased(file)),
+  };
   if (!added) {
     // A source archive or shallow clone has no base to compare with. The pull
     // request policy job runs the same guard with full history.
@@ -80,7 +109,7 @@ function check(requestedBase: string | null): number {
   for (const notice of result.notices) console.log(`notice: ${notice}`);
   for (const error of result.errors) console.error(`error: ${error}`);
   if (result.passed) {
-    console.log(`migration compatibility: ${added.files.length} new migration(s) since ${added.base.slice(0, 12)}, none unclassified.`);
+    console.log(`migration compatibility: ${added.files.length} new migration(s) since ${added.base.slice(0, 12)}, none blocked.`);
   }
   return result.passed ? 0 : 1;
 }
