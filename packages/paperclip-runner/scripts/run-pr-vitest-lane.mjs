@@ -112,7 +112,8 @@ const plannedCommands = [
     : []),
   // Native server suites each invoke Cargo. Prepare the release daemon once
   // before starting parallel suites so they do not time out on Cargo's lock.
-  ...(runNativeRunnerGroup
+  // A K/N native lane builds in its own job, so only the unsplit run prepares it here.
+  ...(runNativeRunnerGroup && nativeLaneCount === null
     ? [{ command: "cargo", args: ["build", "--release", "--locked", "--manifest-path", "runner/Cargo.toml", "-p", "paperclip-runner-core", "--bin", "paperclip-runnerd"], cwd: packageRoot }]
     : []),
   ...(runNativeRunnerGroup

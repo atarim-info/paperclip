@@ -307,8 +307,11 @@ test("general-workspaces-b 2-shard split partitions projects cleanly without Vit
 
   assert.equal(shard0.workspacesVitestShard, null);
   assert.equal(shard1.workspacesVitestShard, null);
-  assert.deepEqual(shard0.workspaceProjects, ["@paperclipai/adapter-utils"]);
-  assert.ok(shard1.workspaceProjects.length === unsharded.workspaceProjects.length - 1);
+  // adapter-utils is the heaviest project and leads shard 0. The exact split depends on how many
+  // default-weight projects there are (this fork adds adapters), so only the invariants are asserted.
+  assert.ok(shard0.workspaceProjects.includes("@paperclipai/adapter-utils"));
+  assert.ok(!shard1.workspaceProjects.includes("@paperclipai/adapter-utils"));
+  assert.ok(shard0.workspaceProjects.length > 0 && shard1.workspaceProjects.length > 0);
 
   const combined = [...shard0.workspaceProjects, ...shard1.workspaceProjects].sort();
   assert.deepEqual(combined, [...unsharded.workspaceProjects].sort(), "2-shard partition must cover every project exactly once");
@@ -353,7 +356,7 @@ test("general-workspaces-b 2-shard split partitions projects cleanly without Vit
     }
 
     // Over-sharded empty bucket skips vitest rather than running unfiltered.
-    const emptyCalls = run(["--mode", "general", "--group", "general-workspaces-b", "--shard-index", "20", "--shard-count", "25"]);
+    const emptyCalls = run(["--mode", "general", "--group", "general-workspaces-b", "--shard-index", "49", "--shard-count", "50"]);
     assert.deepEqual(emptyCalls, []);
   } finally {
     rmSync(directory, { recursive: true, force: true });
