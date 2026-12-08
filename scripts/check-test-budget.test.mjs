@@ -210,3 +210,13 @@ test("pr-trusted.yml invokes check-test-budget.mjs with --base on pull requests"
   const workflow = readFileSync(path.join(repoRoot, ".github/workflows/pr-trusted.yml"), "utf8");
   assert.match(workflow, /node \.\/scripts\/check-test-budget\.mjs --base "\$base_sha"/);
 });
+
+test("upstream-released test files skip the gate only while byte-identical to the pinned hash", async () => {
+  const { createHash } = await import("node:crypto");
+  const { isUpstreamReleasedTest } = await import("./check-test-budget.mjs");
+  const source = Buffer.from('await new Promise((r) => setTimeout(r, 5000));\n');
+  const released = new Map([["a.test.ts", createHash("sha256").update(source).digest("hex")]]);
+  assert.equal(isUpstreamReleasedTest("a.test.ts", source, released), true);
+  assert.equal(isUpstreamReleasedTest("a.test.ts", Buffer.concat([source, Buffer.from("// edit\n")]), released), false);
+  assert.equal(isUpstreamReleasedTest("b.test.ts", source, released), false);
+});

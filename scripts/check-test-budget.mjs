@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -418,6 +419,22 @@ export function parseBudgetArgs(argv) {
   return options;
 }
 
+export const UPSTREAM_RELEASED_TESTS_REL = "scripts/upstream-released-tests.json";
+
+// Test files carried byte-for-byte from an upstream release were reviewed there.
+// The pin is the file hash, so any local edit puts the file back under the gate.
+export function loadUpstreamReleasedTests(root = repoRootDefault) {
+  const manifestPath = path.join(root, UPSTREAM_RELEASED_TESTS_REL);
+  if (!existsSync(manifestPath)) return new Map();
+  const { files = {} } = JSON.parse(readFileSync(manifestPath, "utf8"));
+  return new Map(Object.entries(files));
+}
+
+export function isUpstreamReleasedTest(fileRel, source, released) {
+  const pinned = released.get(fileRel);
+  return pinned !== undefined && createHash("sha256").update(source).digest("hex") === pinned;
+}
+
 export function runTestBudgetCheck(options) {
   const root = options.root ?? repoRootDefault;
   const { paths: nightlyPaths, violations } = validateNightlyManifest(root);
@@ -436,10 +453,12 @@ export function runTestBudgetCheck(options) {
     }));
   }
 
+  const released = loadUpstreamReleasedTests(root);
   for (const target of targets) {
     const absPath = path.join(root, target.fileRel);
     if (!existsSync(absPath)) continue;
     const source = readFileSync(absPath, "utf8");
+    if (isUpstreamReleasedTest(target.fileRel, readFileSync(absPath), released)) continue;
     violations.push(
       ...checkTestFileBudget(target.fileRel, source, {
         isNew: target.isNew,
