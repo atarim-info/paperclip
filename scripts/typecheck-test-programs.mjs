@@ -173,6 +173,9 @@ export function selectTestPrograms(changedFiles, programs = PROGRAMS) {
   const cloudflareChanged = hasPrefix(changedFiles, ["packages/plugins/sandbox-providers/cloudflare/"]);
 
   const selected = programs.filter((program) => {
+    if (program === "packages/adapters/freebuff-local/tsconfig.test.json") {
+      return sharedChanged || hasPrefix(changedFiles, ["packages/adapters/freebuff-local/"]);
+    }
     if (program === "packages/db/tsconfig.test.json") {
       return sharedChanged || hasPrefix(changedFiles, ["packages/db/"]);
     }

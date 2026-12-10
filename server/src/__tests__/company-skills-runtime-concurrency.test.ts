@@ -114,7 +114,8 @@ describeDatabase("concurrent runtime skill preparation", () => {
     let publicationAttempted = false;
     const transaction = observeTransactionStatements(query => {
       if (operation.getStore() === "assign" && query.sql.includes("pg_advisory_xact_lock")
-        && query.params.includes(`${companyId}:agentmail`)) {
+        // Any skill lock for this company: the fork bundles skills that sort ahead of agentmail.
+        && query.params.some(param => typeof param === "string" && param.startsWith(`${companyId}:`))) {
         publicationAttempted = true;
         publicationAttempt.resolve();
       }
