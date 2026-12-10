@@ -2348,7 +2348,12 @@ function handleLiveEvent(
       const category = `activity:${action ?? "unknown"}`;
       if (action === "issue.comment_added") {
         const issueId = readString(payload.entityId)!;
-        const context = resolveIssueToastContext(queryClient, expectedCompanyId, issueId, readRecord(payload.details));
+        const activityDetails = readRecord(payload.details);
+        const context = resolveIssueToastContext(queryClient, expectedCompanyId, issueId, {
+          ...activityDetails,
+          title: readString(payload.issueTitle) ?? readString(activityDetails?.title),
+          identifier: readString(payload.issueIdentifier) ?? readString(activityDetails?.identifier),
+        });
         if (context.ref === `Task ${shortId(issueId)}` || !context.title) {
           void hydrateIssueActivityToast(
             queryClient, expectedCompanyId, payload, currentActor,

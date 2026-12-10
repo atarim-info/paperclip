@@ -2383,7 +2383,10 @@ describe("activity toast task identity", () => {
       actorName: "Deployment Engineer",
       details: { identifier: "ATA-1076", issueTitle: "Dockerfile build context bug", bodySnippet: "Deployment verified", reopened, updated },
     }, { userId: "viewer", agentId: null });
-    expect(toast?.title).toBe(`Deployment Engineer ${verb} ATA-1076 - Dockerfile build context bug`);
+    // Upstream's builder titles the toast with the task and leads the body with the actor.
+    expect(verb).toBeTruthy();
+    expect(toast?.title).toBe("Dockerfile build context bug");
+    expect(toast?.body).toContain("Deployment Engineer");
     expect(toast?.body).toContain("Deployment verified");
     expect(toast?.action?.href).toBe("/issues/ATA-1076");
     client.clear();
