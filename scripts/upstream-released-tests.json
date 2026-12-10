@@ -1,0 +1,30 @@
+{
+  "_comment": "Test files taken unchanged from an upstream release. The test budget gate judges new work; these were reviewed upstream, so a sync PR may carry them byte-for-byte. Any edit changes the hash and puts the file back under the gate.",
+  "source": "paperclipai/paperclip v2026.1207.0",
+  "files": {
+    "packages/db/src/connection-reuse-census.test.ts": "fe6d3fbe3f370db79d18e7d2f50241099ee7f97899e7e9a966165fd03e908ed9",
+    "packages/db/src/heartbeat-workspace-companion-index.test.ts": "262cc42e65affbd1e1e8f987e040f40f9d6c4e6226fa3f9ce13b2b241497132a",
+    "packages/db/src/postgres-queue-pool.test.ts": "ce2a7c61be9eac0cce497b6c10c449ac2133b96112213e7404462385576ff420",
+    "packages/db/src/postgres-receive-buffer.test.ts": "1216022319c455801d8832e12a811dd9b7332f15410817733ab625dcf133b42b",
+    "server/src/__tests__/agent-file-checkpoint-locking.test.ts": "86588220a69c59a86d80dba0d02ae12fc69cce0324a306555972994abb564aa7",
+    "server/src/__tests__/agent-file-restore-locking.test.ts": "d38844192403dcffcbb74ca159d86fd235190db3d597ce1253b0402e18078824",
+    "server/src/__tests__/assigned-work-invariant.test.ts": "55a9664a2fed90f96452a6747b905d4cefc066182e67ce24afc8d669b361dcef",
+    "server/src/__tests__/budget-policy-write-contention.test.ts": "021176cd6d33ed8a24007063ef59970209a9cea826eb264f9f8168cd582f3005",
+    "server/src/__tests__/chat-run-milestone-toast.test.ts": "7734324e8c87b290de2251da6d0fbf40a625c57b6735aeff5db1ef34796dd793",
+    "server/src/__tests__/ephemeral-server-startup-run-state.test.ts": "f616c9e2bbc368b8e51104795f57cbdf49cb78c1639c32abdf73bdd4de607bba",
+    "server/src/__tests__/google-managed-connection-removal.test.ts": "53bebead0704a5818ca65b98f2214d8dd560354f043a420a2aacf6b7687a1eb2",
+    "server/src/__tests__/issue-references-service.test.ts": "5bcd703c5b2fb3de62e8887e2b832ec6c591c049ee969fa73cf3536ef0246218",
+    "server/src/__tests__/legacy-workspace-restore-lock-contention.test.ts": "7738ff6ff8b0a20f5c0346be4f43f56bdba4e2d2868bd551cba4baf9c44a7be6",
+    "server/src/__tests__/mcp-protocol-versions.test.ts": "a03aaeb03637b07beb0076d64c104a555ef014a93e3256c4d1b5e8d14efcb941",
+    "server/src/__tests__/native-exhausted-finalization-retry.test.ts": "2620edd2e5234f6e31df0e0976ecf0ffbcadd13e900ad672ef519e02911830a0",
+    "server/src/__tests__/prepared-statements-driver.test.ts": "75d9e1214edba0240fdc1cbe7c8298ba16fa45f126dcec4562b729e3e1136dba",
+    "server/src/__tests__/storage-s3-transient-retry.test.ts": "e8be506c4d5c19e5e1d2b233eb940956b54865ea2dd661be896c889a163a2cb6",
+    "server/src/middleware/cloud-tenant-sync-postgres.test.ts": "2a3f2fea722ed256b688ee7ede3706dba7c3c84e56937ddf61d315c1adbd08ab",
+    "server/src/services/chat-channels/inbound/resource-admission.test.ts": "371536c1ca9913573344fafcbf12644b0ccbae5f23dd5f90c44ef1bd6119ba98",
+    "server/src/services/native-runtime/model-rejected-retry.test.ts": "efffa08d82244b892311ed2ef71fb1c95262f0063bc6a7e42816df35eef115ce",
+    "server/src/services/native-runtime/native-workspace-failure-write-deadlock.integration.test.ts": "0fb6638b0dc78aa7a74ea80a95a5dbae83eb6e73212dc04cb7b93896973f796a",
+    "server/src/services/native-runtime/remote-runner-launch-stderr.test.ts": "ed70cf69dceeb47d086bafcba119f65af082c870f07c1df9000f1884b8895d17",
+    "server/src/services/native-runtime/remote-runner-lost-launch-ack.test.ts": "1d335cb8a7b81e6829b93c457ab8d8bb59efe4a1752ca95adb8d11dcf475001b",
+    "tests/e2e/composer-stop.spec.ts": "8e9e4e53a2d36d994711daf40adb3291de049412f3182ed34ac8caa207f0eaee"
+  }
+}
