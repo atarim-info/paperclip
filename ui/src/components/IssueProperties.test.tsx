@@ -40,6 +40,7 @@ const mockIssuesApi = vi.hoisted(() => ({
   getContextUsage: vi.fn(),
   getDocument: vi.fn(),
   listAcceptedPlanDecompositions: vi.fn(),
+  listApprovals: vi.fn(),
   listAttachments: vi.fn(),
   listDocuments: vi.fn(),
   listWorkProducts: vi.fn(),
@@ -517,6 +518,20 @@ function reviewPolicyStages(): Pick<IssueExecutionPolicy, "stages"> {
 describe("IssueProperties", () => {
   let container: HTMLDivElement;
 
+  it("shows the task's persisted approvals beside other Properties relationships", async () => {
+    mockIssuesApi.listApprovals.mockResolvedValue([
+      { id: "approval-1", companyId: "company-1", type: "request_board_approval", status: "approved", payload: { title: "Approve merge of reviewed PR" }, createdAt: "2026-11-01T00:00:00Z" },
+      { id: "approval-2", companyId: "another-company", type: "request_board_approval", status: "pending", payload: { title: "Other company decision" }, createdAt: "2026-11-01T00:00:00Z" },
+    ]);
+    const root = renderProperties(container, { issue: createIssue(), onUpdate: vi.fn(), inline: true });
+    try {
+      await vi.waitFor(async () => { await flush(); expect(container.textContent).toContain("Approve merge of reviewed PR"); });
+      expect(container.querySelector('[data-property-label="Approvals"]')).not.toBeNull();
+      expect(container.textContent).toContain("approved");
+      expect(container.textContent).not.toContain("Other company decision");
+      expect(container.querySelector('a[href="/PAP/approvals/approval-1"]')).not.toBeNull();
+    } finally { act(() => root.unmount()); }
+  });
   it("surfaces saved PR review links even when external objects are unavailable", async () => {
     mockIssuesApi.listWorkProducts.mockResolvedValue([{
       id: "pr-1", type: "pull_request", provider: "github", title: "Update runtime probe",
@@ -646,6 +661,7 @@ describe("IssueProperties", () => {
     mockExecutionWorkspacesApi.list.mockResolvedValue([]);
     mockExecutionWorkspacesApi.controlRuntimeCommands.mockReset();
     mockIssuesApi.list.mockResolvedValue([]);
+    mockIssuesApi.listApprovals.mockResolvedValue([]);
     mockIssuesApi.getContextUsage.mockResolvedValue(null);
     mockIssuesApi.getDocument.mockResolvedValue(null);
     mockIssuesApi.listAcceptedPlanDecompositions.mockResolvedValue([]);
@@ -3711,9 +3727,9 @@ describe("IssueProperties", () => {
   // write access can approve — is what every issue already does, so it shows
   // nothing at all rather than a row reading "Anyone" or "None".
   const findApprovalsRow = () =>
-    container.querySelector('[data-property-label="Approvals"]')?.closest('[data-property-row="true"]') ?? null;
+    container.querySelector('[data-property-label="Approval policy"]')?.closest('[data-property-row="true"]') ?? null;
 
-  it("shows no approvals row on an issue that has never set a policy", async () => {
+  it("shows no approval policy row on an issue that has never set a policy", async () => {
     const root = renderProperties(container, {
       issue: createIssue({ reviewPolicy: null }),
       childIssues: [],
@@ -3728,7 +3744,7 @@ describe("IssueProperties", () => {
     act(() => root.unmount());
   });
 
-  it("shows no approvals row when the policy is the explicit default", async () => {
+  it("shows no approval policy row when the policy is the explicit default", async () => {
     const root = renderProperties(container, {
       issue: createIssue({ reviewPolicy: "anyone" }),
       childIssues: [],
