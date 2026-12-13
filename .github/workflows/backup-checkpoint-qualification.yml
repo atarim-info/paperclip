@@ -12,6 +12,7 @@ on:
       - 'server/scripts/lib/backup-qualification.ts'
       - 'server/vitest.backup-qualification.config.ts'
       - '.github/workflows/backup-checkpoint-qualification.yml'
+      - '.github/actions/setup-ci-dependencies/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
   push:

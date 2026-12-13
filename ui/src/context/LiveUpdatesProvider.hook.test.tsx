@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { LiveEvent } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "../lib/queryKeys";
+import { isLiveReconciledQuery } from "../lib/live-reconcile";
 
 const { pushToast, companySelection, getIssue, routeSelection } = vi.hoisted(() => ({
   getIssue: vi.fn(),
@@ -208,9 +209,15 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     await reactAct(async () => sockets[0]!.onmessage!(new MessageEvent("message", {
       data: JSON.stringify({ id: 99, companyId: "company-1", type: "activity.logged",
         createdAt: "2026-09-09T18:00:00.000Z", toastEligible: eligibility,
-        payload: { entityType: "issue", entityId: "other-task", action: "issue.comment_added", actorType: "user", actorId: "another-user", details: { identifier: "PAP-301", issueTitle: "Another task" } } }),
+        payload: { entityType: "issue", entityId: "other-task", action: "issue.comment_added", actorType: "user", actorId: "another-user",
+          actorName: "Nibbler", issueTitle: "Fix task notifications", issueIdentifier: "PAP-1234",
+          notificationDetails: { commentId: "comment-1", bodySnippet: "Ready **for review**" } } }),
     })));
     expect(pushToast).toHaveBeenCalledTimes(eligibility === true ? 1 : 0);
+    if (eligibility === true) expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Fix task notifications", body: "Nibbler: Ready for review",
+      action: { label: "View task", href: "/issues/PAP-1234" },
+    }));
   });
 
   async function receiveComment(details: Record<string, unknown> = {}) {
@@ -226,8 +233,8 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment({ commentId: "comment-1", bodySnippet: "Deployment verified" });
     await vi.waitFor(() => expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Deployment Engineer commented on ATA-1076 - Dockerfile build context bug",
-      body: "Deployment verified", action: { label: "View ATA-1076", href: "/issues/ATA-1076" },
+      title: "Dockerfile build context bug",
+      body: "Deployment Engineer: Deployment verified", action: { label: "View task", href: "/issues/ATA-1076" },
     })));
     expect(getIssue).toHaveBeenCalledTimes(1);
   });
@@ -235,7 +242,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
   it("uses complete event labels without fetching task details", async () => {
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment({ identifier: "ATA-1076", issueTitle: "Dockerfile build context bug" });
-    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Deployment Engineer commented on ATA-1076 - Dockerfile build context bug" }));
+    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Dockerfile build context bug" }));
     expect(getIssue).not.toHaveBeenCalled();
   });
 
@@ -257,7 +264,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     queryClient.setQueryData(queryKeys.issues.detail("uncached-task"), { id: "uncached-task", companyId: "company-1", identifier: "ATA-1076", title: "Dockerfile build context bug" });
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment();
-    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Deployment Engineer commented on ATA-1076 - Dockerfile build context bug" }));
+    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Dockerfile build context bug" }));
     expect(getIssue).not.toHaveBeenCalled();
   });
 
@@ -266,7 +273,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     getIssue.mockResolvedValue({ id: "uncached-task", companyId: "company-1", identifier: "ATA-1076", title: "Resolved task title" });
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment();
-    await vi.waitFor(() => expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Deployment Engineer commented on ATA-1076 - Resolved task title" })));
+    await vi.waitFor(() => expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Resolved task title" })));
     expect(getIssue).toHaveBeenCalledTimes(1);
   });
 
@@ -425,7 +432,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await vi.waitFor(() => expect(sockets).toHaveLength(2));
-    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ type: "active" }, { cancelRefetch: false });
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ type: "active", predicate: isLiveReconciledQuery }, { cancelRefetch: false });
   });
 
   it.each(["parent-agent", "child-agent"])("shows an unrelated retryable failure without issueId for %s", async (agentId) => {
