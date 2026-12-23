@@ -215,7 +215,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     })));
     expect(pushToast).toHaveBeenCalledTimes(eligibility === true ? 1 : 0);
     if (eligibility === true) expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Fix task notifications", body: "Nibbler: Ready for review",
+      title: "Nibbler", body: "Ready for review",
       action: { label: "View task", href: "/issues/PAP-1234" },
     }));
   });
@@ -233,8 +233,8 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment({ commentId: "comment-1", bodySnippet: "Deployment verified" });
     await vi.waitFor(() => expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({
-      title: "Dockerfile build context bug",
-      body: "Deployment Engineer: Deployment verified", action: { label: "View task", href: "/issues/ATA-1076" },
+      title: "Deployment Engineer",
+      body: "Deployment verified", action: { label: "View task", href: "/issues/ATA-1076" },
     })));
     expect(getIssue).toHaveBeenCalledTimes(1);
   });
@@ -242,7 +242,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
   it("uses complete event labels without fetching task details", async () => {
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment({ identifier: "ATA-1076", issueTitle: "Dockerfile build context bug" });
-    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Dockerfile build context bug" }));
+    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Deployment Engineer", body: "Commented on Dockerfile build context bug" }));
     expect(getIssue).not.toHaveBeenCalled();
   });
 
@@ -264,7 +264,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     queryClient.setQueryData(queryKeys.issues.detail("uncached-task"), { id: "uncached-task", companyId: "company-1", identifier: "ATA-1076", title: "Dockerfile build context bug" });
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment();
-    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Dockerfile build context bug" }));
+    expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Deployment Engineer", body: "Commented on Dockerfile build context bug" }));
     expect(getIssue).not.toHaveBeenCalled();
   });
 
@@ -273,7 +273,7 @@ describe("LiveUpdatesProvider socket run notification scope", () => {
     getIssue.mockResolvedValue({ id: "uncached-task", companyId: "company-1", identifier: "ATA-1076", title: "Resolved task title" });
     await receiveStatus({ runId: "setup", agentId: "other-agent", status: "running" });
     await receiveComment();
-    await vi.waitFor(() => expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Resolved task title" })));
+    await vi.waitFor(() => expect(pushToast).toHaveBeenCalledWith(expect.objectContaining({ title: "Deployment Engineer", body: "Commented on Resolved task title" })));
     expect(getIssue).toHaveBeenCalledTimes(1);
   });
 
